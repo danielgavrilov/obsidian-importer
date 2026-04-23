@@ -136,6 +136,7 @@ export interface CreateBaseFileParams {
  */
 export interface GenerateBaseFileContentParams {
 	databaseName: string;
+	baseFilePath: string;
 	// Using 'any' because Notion database property schema has many variants with different structures
 	dataSourceProperties: Record<string, any>;
 	formulaStrategy?: FormulaImportStrategy;

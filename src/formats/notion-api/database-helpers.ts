@@ -13,7 +13,6 @@ import {
 import { normalizePath, stringifyYaml, BasesConfigFile, TFile } from 'obsidian';
 import { ImportContext } from '../../main';
 import { sanitizeFileName } from '../../util';
-import { parseFilePath } from '../../filesystem';
 import { getUniqueFolderPath, getUniqueFilePath, updatePropertyTypes } from './vault-helpers';
 import { makeNotionRequest } from './api-helpers';
 import { canConvertFormula, convertNotionFormulaToObsidian, getNotionFormulaExpression } from './formula-converter';
@@ -296,14 +295,10 @@ export async function importDatabaseCore(
 		databasePropertyName
 	});
 
-	// Extract .base file name for database tag (e.g., "Database name.base")
-	const { basename: baseFileName } = parseFilePath(baseFilePath);
-	const baseFileTag = `${baseFileName}.base`;
-
 	// Import each database page with .base file tag
 	for (const page of databasePages) {
 		if (ctx.isCancelled()) break;
-		await importPageCallback(page.id, databaseFolderPath, baseFileTag);
+		await importPageCallback(page.id, databaseFolderPath, baseFilePath);
 	}
 
 	// Import database template pages (if any)
@@ -359,17 +354,16 @@ export async function createBaseFile(params: CreateBaseFileParams): Promise<stri
 		formulaStrategy = 'hybrid',
 		databasePropertyName = 'base'
 	} = params;
+	const baseFilePath = normalizePath(`${databaseFolderPath}/${databaseName}.base`);
 
 	// Generate .base file content
 	const baseContent = generateBaseFileContent({
 		databaseName,
+		baseFilePath,
 		dataSourceProperties,
 		formulaStrategy,
 		databasePropertyName
 	});
-
-	// Create or update .base file in the database folder (same level as database pages)
-	const baseFilePath = normalizePath(`${databaseFolderPath}/${databaseName}.base`);
 
 	// For incremental import: update existing .base file if it exists
 	// Use adapter.exists for reliable check
@@ -400,6 +394,7 @@ export async function createBaseFile(params: CreateBaseFileParams): Promise<stri
 function generateBaseFileContent(params: GenerateBaseFileContentParams): string {
 	const {
 		databaseName,
+		baseFilePath,
 		dataSourceProperties,
 		formulaStrategy = 'hybrid',
 		databasePropertyName = 'base',
@@ -421,10 +416,10 @@ function generateBaseFileContent(params: GenerateBaseFileContentParams): string 
 	// Build BasesConfigFile object
 	const baseConfig: BasesConfigFile = {
 		// Filter to include only pages that link to this .base file
-		// Pages have a frontmatter property (e.g., "base") that contains [[database name.base]]
+		// Pages have a frontmatter property (e.g., "base") that links to the full .base path
 		filters: {
 			and: [
-				`note["${databasePropertyName}"] == link("${databaseName}.base")`
+				`note["${databasePropertyName}"] == link("${baseFilePath}")`
 			]
 		} as any
 	};
